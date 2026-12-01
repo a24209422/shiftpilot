@@ -1,4 +1,5 @@
 import type { QaAnswer, QaHistoryItem, QaIntent, QaIntentName, QaProposal, QaRoute, QaStep } from "../api/types";
+import { AnswerMarkdown } from "./AnswerMarkdown";
 import { ProposalCard } from "./ProposalCard";
 import { QaProgress, type QaProgressSnapshot } from "./QaProgress";
 
@@ -169,7 +170,7 @@ export function ChatMessage({ entry, proposalActive = false, onNote = () => {} }
       <div className="msgMeta">{result.model}{result.remote ? "・已送到雲端" : ""}</div>
       {entry.progress && <QaProgress progress={entry.progress} collapsed />}
       <div className="bubble">
-        {result.answer}
+        <AnswerMarkdown text={result.answer} />
         {((result.steps && result.steps.length > 0) || result.route || result.intent) && (
           <StepList steps={result.steps ?? []} route={result.route} intent={result.intent} />
         )}

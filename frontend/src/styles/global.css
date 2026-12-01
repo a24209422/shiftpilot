@@ -507,6 +507,10 @@ div.tlBlock:hover { outline: 0; }
 .qaTable table { border-collapse: collapse; font-size: 12px; }
 .qaTable th, .qaTable td { border: 1px solid var(--rule); padding: 3px 6px; text-align: left; white-space: nowrap; }
 .qaSql { white-space: pre-wrap; font-size: 11px; margin: 6px 0 0; }
+.qaAnswer > * { margin: 0; }
+.qaAnswer > * + * { margin-top: 6px; }
+.qaAnswer ul, .qaAnswer ol { padding-left: 20px; }
+.qaAnswer code { font-family: monospace; font-size: 12px; }
 /* 要比 .msg.bot .bubble 的邊框更具體才蓋得過去 */
 .msg.bot .bubble.qaError { border-color: var(--stamp); }
 .qaProgress {
