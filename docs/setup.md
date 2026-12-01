@@ -1,0 +1,46 @@
+# 啟動與設定
+
+回到 [README](../README.md)。
+
+## 啟動
+
+需要 Docker。
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }   # 已經有 .env 就不要蓋掉；新的 .env 要把兩組 change-me 密碼改成自己的值（只用英文和數字）
+docker compose up -d --build --wait        # 第一次要建置映像檔；第一次建立資料庫可能要好幾分鐘
+docker compose exec app python -m app.cli createUser --email admin@example.com --role admin   # 建立第一個管理員，會互動輸入兩次密碼
+docker compose exec app python -m app.cli seedDemo                                            # 選用：示範的部門、員工、資源、排程
+```
+
+打開 <http://127.0.0.1:8000/>，用剛建的管理員登入。
+
+- 只綁 `127.0.0.1`：目前沒有 HTTPS，不能對區網或外網開放。
+- 更新程式後再執行一次 `docker compose up -d --build --wait`，資料庫遷移會自動套用，資料不會被清掉。
+- **啟動失敗**：`--wait` 會回報 unhealthy；看原因用 `docker compose logs app`。不加 `--wait` 的話，失敗時容器只會不斷重啟，畫面不會有提示。
+- 如果資料庫裡還有**舊版**（Streamlit）的資料表，遷移會因為名稱撞名而失敗，要先 `docker compose down -v` 清掉資料庫（會刪除所有資料；舊版只有示範資料）。
+- 容器與手動啟動的 uvicorn 都用 8000，同時只能跑一個。要改 port，在 `.env` 加上 `APP_PORT`、`POSTGRES_PORT`（見 `.env.example`）。
+- 時間用台灣時間（容器的 `TZ=Asia/Taipei`）。
+- 停止：`docker compose stop`；連資料庫一起清掉：`docker compose down -v`（會刪除所有資料）。
+
+## 問答（text2sql）設定
+
+右側面板可以用中文問組織、會議、請假與班表。模型寫的 SQL 只在沙盒帳號 `qa_sandbox` 的連線上執行，它讀不到任何真實資料表，只看得到每題複製進去、提問者有權看的資料（今天前後各 90 天）。
+
+1. `.env` 設定 `QA_DB_PASSWORD`（只用英文和數字）。新的資料庫第一次啟動時會自動建立帳號；**現有的資料庫**要執行一次：
+
+   ```powershell
+   docker compose up -d --wait postgres
+   docker compose exec -T postgres sh /docker-entrypoint-initdb.d/02-create-qa-user.sh
+   ```
+
+   這個 script 每次都會把帳號密碼重設成 `.env` 的 `QA_DB_PASSWORD`（改密碼後重跑即可同步），也會替帳號關掉 `track_activities` 與 `track_counts`（避免不同提問者從 `pg_stat_activity` 看到彼此的 SQL）；較早建立帳號的資料庫重跑一次即可套用。
+
+2. 本機開好 Ollama，下載 `.env` 的 `OLLAMA_MODEL`（例如 `ollama pull qwen2.5:3b`）。
+3. `docker compose up -d --build --wait`。
+
+已知限制：沙盒帳號仍讀得到資料庫的中繼資料（真實資料表的列數統計、函式原始碼），但讀不到任何資料列。
+
+沒設定 `QA_DB_PASSWORD` 時問答會停用，其他功能照常。用雲端模型時（`OPENROUTER_API_KEY`、`GOOGLE_AI_API_KEY`），問題與查詢結果會送到廠商。
+
+同時最多處理 3 題、每人同時 1 題，滿了會直接回「忙碌中」（不排隊），避免慢的問答占滿執行緒、拖慢其他功能。上限在 `backend/app/modules/qa/service.py` 的 `maxConcurrentQuestions`；名額記在記憶體裡，只在單一 uvicorn worker 下有效。
